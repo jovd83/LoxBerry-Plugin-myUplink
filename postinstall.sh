@@ -58,13 +58,14 @@ except Exception as e:
     sys.exit(0)
 
 subs = cfg.setdefault("subscriptions", [])
-existing = next((s for s in subs if s.get("id") == "myuplink"), None)
+# Each entry: id = MQTT topic filter shown in Gateway Subscriptions text area,
+# toMS = [] means forward to all Miniservers (pipe-syntax for specific ones).
+existing = next((s for s in subs if s.get("id") == topic_filter), None)
 if existing is None:
-    subs.append({"id": "myuplink", "toMS": [topic_filter]})
+    # Remove any legacy entry with just "myuplink" as id (wrong format from old installs).
+    cfg["subscriptions"] = [s for s in subs if s.get("id") != "myuplink"]
+    cfg["subscriptions"].append({"id": topic_filter, "toMS": []})
     print("<OK> Registered myUplink with MQTT Gateway (topic: " + topic_filter + ")")
-elif topic_filter not in existing.get("toMS", []):
-    existing.setdefault("toMS", []).append(topic_filter)
-    print("<OK> Added topic filter " + topic_filter + " to existing MQTT Gateway entry")
 else:
     print("<INFO> MQTT Gateway already has topic filter " + topic_filter)
     sys.exit(0)
