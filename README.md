@@ -61,6 +61,106 @@ Loxone changes a value.
 `<parameterId>` values come from the myUplink API (e.g. `40067` for outdoor temperature).
 Inspect `points_json` after the first poll to discover what your unit exposes.
 
+## Parameter reference (MSW2 series)
+
+The parameter IDs below were captured from **MSW2-6S / MSW2-9S** units.
+Other myUplink devices expose different IDs — inspect the `points_json` topic after first poll
+to discover your unit's full list.
+
+`W` = writable from Loxone (enable **Allow writes** in plugin settings first).
+
+### Temperatures
+
+| Parameter ID | Name | Unit | W |
+|---|---|---|---|
+| 0 | flow | °C | |
+| 1 | return | °C | |
+| 2 | return target | °C | |
+| 5 | outdoor temp. | °C | |
+| 6 | DHW | °C | |
+| 7 | DHW target | °C | |
+| 22 | mix circ1 target | °C | |
+| 23 | mix circ1 flow | °C | |
+| 39 | outdoor temp. ø (averaged) | °C | |
+| 40004 | current room temp. | °C | |
+| 40010 | DHW (alternate) | °C | |
+| 41 | current room temp. (alternate) | °C | |
+| 5002 | coverage HP | °C | |
+| 5110 | release OT | °C | yes |
+
+### Status & operating mode
+
+| Parameter ID | Name | Unit | W |
+|---|---|---|---|
+| 17 | operation mode | | |
+| 21 | Heating capacity | kW | |
+| 31 | flow rate | l/h | |
+| 32 | HUP (heating circuit pump) | | |
+| 33 | ZUP (circulation pump) | | |
+| 42 | EVU (utility lock) | | |
+| 45 | Status Heating | | |
+| 46 | Status DHW | | |
+| 47 | Status Cooling | | |
+| 50 | release cooling | | |
+| 51 | el. heater active | | |
+| 52 | immers. heater last active | | |
+| 57 | error code | | |
+| 58 | running time | | |
+| 63 | ASD | | |
+| 64 | HD (high pressure switch) | | |
+| 65 | MOT | | |
+| 66 | HD (high pressure) | bar | |
+| 67 | ND (low pressure) | bar | |
+| 68 | BUP - DHW pump | | |
+| 69 | VBO (brine pump) | | |
+| 70 | VD1 (compressor) | | |
+| 72 | ZIP | | |
+| 73 | ZWE 1 (aux. heater 1) | | |
+| 74 | ZWE 2 - SST (aux. heater 2) | | |
+| 6006 | output | % | |
+| 6039 | VBO alternate | | |
+| 6168 | output min. | % | |
+| 6169 | output max. | % | |
+| 40001 | mode of operation (zone 1) | | yes |
+| 40003 | mode of operation (zone 2) | | yes |
+| 40007 | mode of operation (zone 3) | | yes |
+| 40009 | mode of operation (zone 4) | | yes |
+| 5003 | mode of operation (alt.) | | yes |
+| 5004 | mode of operation (alt.) | | yes |
+| 5108 | mode of operation (DHW) | | yes |
+
+### Operating hours & statistics
+
+| Parameter ID | Name | Unit |
+|---|---|---|
+| 5668 | operating hours HP | h |
+| 5669 | operating hours VD1 | h |
+| 5671 | operating hours ZWE1 | h |
+| 5674 | impulse VD1 (compressor starts) | |
+| 5728 | operat. hours heating | h |
+| 5729 | operating hours DHW | h |
+| 5730 | operat. hours cooling | h |
+
+### Writable setpoints (Loxone → heat pump)
+
+| Parameter ID | Name | Unit |
+|---|---|---|
+| 5001 | temperature offset (±) | °C |
+| 5105 | DHW desired value | °C |
+| 5700 | heating limit (outdoor cutoff) | °C |
+| 6146 | DHW target value | °C |
+| 6147 | duration extra DHW | s |
+| 6148 | desired room temp. | °C |
+| 40005 | desired room temp. (zone) | °C |
+| 25000 | high-speed charge (on/off) | |
+| 25001 | Extra DHW (on/off) | |
+
+### Informational
+
+| Parameter ID | Name |
+|---|---|
+| 40011 | MAC address of device |
+
 ## Loxone Config setup
 
 1. In the MQTT Gateway, subscribe to `myuplink/#` and enable forwarding to
@@ -75,7 +175,8 @@ Inspect `points_json` after the first poll to discover what your unit exposes.
 | Symptom | Fix |
 |---------|-----|
 | "Not authorized" | Save Client ID/Secret first, then click *Connect*. Check the Callback URL is registered verbatim in the myUplink portal. |
-| No data arriving | Check the plugin log (LoxBerry log viewer) and that the MQTT Gateway is running. |
+| Data in MQTT but not in Loxone | In the MQTT Gateway plugin, add a subscription for `myuplink/#` and point it at your Miniserver. |
+| No data in MQTT | Check the plugin log (LoxBerry → Logs). Common causes: daemon not running, no refresh token (authorize first), myUplink API unreachable. |
 | Writes are ignored | The "Allow writes from Loxone" switch must be enabled in the plugin settings. |
 
 ## License
