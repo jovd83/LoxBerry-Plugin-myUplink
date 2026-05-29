@@ -30,30 +30,50 @@ chmod 755 "$LBHOMEDIR/system/daemons/plugins/myuplink" 2>/dev/null || true
 chown -R loxberry:loxberry "$LBPCONFIG" "$LBPBIN" "$LBPLOG" "$LBPDATA" 2>/dev/null || true
 mkdir -p "$LBPLOG" 2>/dev/null || true
 
-# Register myUplink with the LoxBerry MQTT Gateway so the plugin's topics
-# are forwarded to the Loxone Miniserver automatically.
+# Register myUplink with the LoxBerry MQTT Gateway and subscribe to the
+# plugin's topic prefix so messages appear in the incoming overview and are
+# forwarded to the Loxone Miniserver automatically.
 MQTTGW_CFG="${LBHOMEDIR}/config/system/mqttgateway.json"
+PLUGIN_CFG="${LBPCONFIG}/myuplink.json"
 if [ -f "$MQTTGW_CFG" ] && command -v python3 >/dev/null 2>&1; then
     python3 -c '
 import json, os, sys
-p = sys.argv[1]
+gw_path     = sys.argv[1]
+plugin_path = sys.argv[2]
+
+# Derive the MQTT topic prefix from the plugin config (default: myuplink).
+prefix = "myuplink"
 try:
-    with open(p) as f:
+    with open(plugin_path) as f:
+        prefix = json.load(f).get("Main", {}).get("topicprefix", "myuplink") or "myuplink"
+except Exception:
+    pass
+topic_filter = prefix + "/#"
+
+try:
+    with open(gw_path) as f:
         cfg = json.load(f)
 except Exception as e:
-    print("<WARNING> Could not read " + p + ": " + str(e))
+    print("<WARNING> Could not read " + gw_path + ": " + str(e))
     sys.exit(0)
+
 subs = cfg.setdefault("subscriptions", [])
-if any(s.get("id") == "myuplink" for s in subs):
-    print("<INFO> myUplink already registered with MQTT Gateway")
+existing = next((s for s in subs if s.get("id") == "myuplink"), None)
+if existing is None:
+    subs.append({"id": "myuplink", "toMS": [topic_filter]})
+    print("<OK> Registered myUplink with MQTT Gateway (topic: " + topic_filter + ")")
+elif topic_filter not in existing.get("toMS", []):
+    existing.setdefault("toMS", []).append(topic_filter)
+    print("<OK> Added topic filter " + topic_filter + " to existing MQTT Gateway entry")
+else:
+    print("<INFO> MQTT Gateway already has topic filter " + topic_filter)
     sys.exit(0)
-subs.append({"id": "myuplink", "toMS": []})
-tmp = p + ".tmp"
+
+tmp = gw_path + ".tmp"
 with open(tmp, "w") as f:
     json.dump(cfg, f, indent=4)
-os.replace(tmp, p)
-print("<OK> Registered myUplink with MQTT Gateway")
-' "$MQTTGW_CFG"
+os.replace(tmp, gw_path)
+' "$MQTTGW_CFG" "$PLUGIN_CFG"
 else
     echo "<WARNING> MQTT Gateway config not found or python3 unavailable – skipping subscription registration"
 fi
