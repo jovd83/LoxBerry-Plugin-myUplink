@@ -26,9 +26,10 @@ Loxone changes a value.
 
 ## Requirements
 
+- A **myUplink user account** at <https://myuplink.com> with at least one registered heat pump
+- A free **developer application** at <https://dev.myuplink.com> (gives you the Client ID + Secret needed for API access)
 - LoxBerry 3.0.0 or newer
 - The **MQTT Gateway** plugin installed and running
-- A free developer application at <https://dev.myuplink.com> (Client ID + Secret)
 - Python packages `requests` and `paho-mqtt` (installed automatically via the `apt` file)
 
 ## Installation
