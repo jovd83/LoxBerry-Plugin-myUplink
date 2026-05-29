@@ -1,0 +1,15 @@
+# Runtime secrets – never commit
+tokens.json
+myuplink.json
+*.log
+
+# Build artifacts
+release/
+__pycache__/
+*.pyc
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
