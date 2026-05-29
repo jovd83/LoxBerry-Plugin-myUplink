@@ -38,15 +38,18 @@ API_BASE  = "https://api.myuplink.com"
 TOKEN_URL = API_BASE + "/oauth/token"
 
 # ---------------------------------------------------------------------------
-# LoxBerry path environment variables (injected by LoxBerry into the daemon).
+# LoxBerry path environment variables — injected by the daemon wrapper script.
+# Variable names match what the wrapper exports (LBPCONFIGDIR, LBPLOGDIR, …).
 # ---------------------------------------------------------------------------
-LBPCONFIG = os.environ.get("LBPCONFIG", "/opt/loxberry/config/plugins/myuplink")
-LBPLOG    = os.environ.get("LBPLOG",    "/opt/loxberry/log/plugins/myuplink")
-LBSCONFIG = os.environ.get("LBSCONFIG", "/opt/loxberry/config/system")
+LBHOMEDIR   = os.environ.get("LBHOMEDIR",   "/opt/loxberry")
+LBPCONFIGDIR = os.environ.get("LBPCONFIGDIR",
+               os.path.join(LBHOMEDIR, "config/plugins/myuplink"))
+LBPLOGDIR   = os.environ.get("LBPLOGDIR",
+               os.path.join(LBHOMEDIR, "log/plugins/myuplink"))
 
-CONFIG_FILE = os.path.join(LBPCONFIG, "myuplink.json")
-TOKENS_FILE = os.path.join(LBPCONFIG, "tokens.json")
-LOG_FILE    = os.path.join(LBPLOG,    "myuplink.log")
+CONFIG_FILE = os.path.join(LBPCONFIGDIR, "myuplink.json")
+TOKENS_FILE = os.path.join(LBPCONFIGDIR, "tokens.json")
+LOG_FILE    = os.path.join(LBPLOGDIR,    "myuplink.log")
 
 _running = True
 
@@ -57,7 +60,7 @@ _running = True
 def log(level, msg):
     line = "%s %s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), level, msg)
     try:
-        os.makedirs(LBPLOG, exist_ok=True)
+        os.makedirs(LBPLOGDIR, exist_ok=True)
         with open(LOG_FILE, "a") as fh:
             fh.write(line)
     except OSError:
@@ -103,9 +106,9 @@ def resolve_mqtt(cfg):
         )
 
     candidates = [
-        os.path.join(LBSCONFIG, "mqtt", "mqtt.json"),
-        "/opt/loxberry/config/plugins/mqttgateway/mqtt.json",
-        os.path.join(LBSCONFIG, "general.json"),
+        os.path.join(LBHOMEDIR, "config/system/mqtt/mqtt.json"),
+        os.path.join(LBHOMEDIR, "config/plugins/mqttgateway/mqtt.json"),
+        os.path.join(LBHOMEDIR, "config/system/general.json"),
     ]
     for path in candidates:
         data = load_json(path, None)

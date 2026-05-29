@@ -20,10 +20,14 @@ if [ ! -f "$LBPCONFIG/tokens.json" ]; then
 fi
 chmod 600 "$LBPCONFIG/myuplink.json" "$LBPCONFIG/tokens.json" 2>/dev/null || true
 
-# Make daemon and CGIs executable.
-chmod 755 "$LBPBIN/myuplink-daemon" 2>/dev/null || true
+# Executable bits for daemon and CGIs.
+chmod 755 "$LBPBIN/myuplink.py" 2>/dev/null || true
 chmod 755 "$LBPHTMLAUTH/index.cgi" "$LBPHTMLAUTH/oauth_callback.cgi" 2>/dev/null || true
+chmod 755 "$LBHOMEDIR/system/daemons/plugins/myuplink" 2>/dev/null || true
 
+# All plugin files must be owned by the loxberry user so the daemon can
+# read its config and write its log.
+chown -R loxberry:loxberry "$LBPCONFIG" "$LBPBIN" "$LBPLOG" "$LBPDATA" 2>/dev/null || true
 mkdir -p "$LBPLOG" 2>/dev/null || true
 
 echo "<OK> myUplink Bridge: postinstall finished"

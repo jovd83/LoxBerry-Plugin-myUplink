@@ -21,7 +21,8 @@ REQUIRED_FILES = [
     "postinstall.sh",
     "uninstall.sh",
     "preupgrade.sh",
-    "daemon/myuplink-daemon",
+    "daemon/myuplink.py",
+    "system/daemons/plugins/myuplink",
     "webfrontend/htmlauth/index.cgi",
     "webfrontend/htmlauth/oauth_callback.cgi",
     "config/default.json",
@@ -34,8 +35,9 @@ REQUIRED_CFG = {
     "AUTHOR": ["NAME", "EMAIL"],
 }
 
-PY_FILES = ["daemon/myuplink-daemon"]
-SH_FILES = ["postinstall.sh", "uninstall.sh", "preupgrade.sh"]
+PY_FILES = ["daemon/myuplink.py"]
+SH_FILES = ["postinstall.sh", "uninstall.sh", "preupgrade.sh",
+            "system/daemons/plugins/myuplink"]
 
 errors = []
 
