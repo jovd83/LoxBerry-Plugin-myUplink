@@ -149,6 +149,13 @@ def ensure_access_token(cfg, tokens):
         log("<ERROR>", "No refresh token – authorize the plugin in the web UI first")
         return None
 
+    # api.myuplink.com is behind Cloudflare which blocks default Python/requests
+    # User-Agents (returns 403 / error 1010). Set a realistic UA to bypass it.
+    CF_HEADERS = {
+        "User-Agent": "Mozilla/5.0 (compatible; LoxBerry-myUplink/1.0; +https://loxberry.de)",
+        "Accept":     "application/json",
+    }
+
     main = cfg.get("Main", {})
     try:
         resp = requests.post(
@@ -159,6 +166,7 @@ def ensure_access_token(cfg, tokens):
                 "client_id":     main.get("clientid", ""),
                 "client_secret": main.get("clientsecret", ""),
             },
+            headers=CF_HEADERS,
             timeout=30,
         )
     except requests.RequestException as exc:
@@ -179,23 +187,27 @@ def ensure_access_token(cfg, tokens):
     return tokens["access_token"]
 
 
+_API_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (compatible; LoxBerry-myUplink/1.0; +https://loxberry.de)",
+    "Accept":     "application/json",
+}
+
+
 def api_get(token, path):
-    resp = requests.get(
-        API_BASE + path,
-        headers={"Authorization": "Bearer " + token},
-        timeout=30,
-    )
+    headers = dict(_API_HEADERS)
+    headers["Authorization"] = "Bearer " + token
+    resp = requests.get(API_BASE + path, headers=headers, timeout=30)
     resp.raise_for_status()
     return resp.json()
 
 
 def api_patch_points(token, device_id, payload):
+    headers = dict(_API_HEADERS)
+    headers["Authorization"] = "Bearer " + token
+    headers["Content-Type"]  = "application/json"
     return requests.patch(
         API_BASE + "/v2/devices/%s/points" % device_id,
-        headers={
-            "Authorization": "Bearer " + token,
-            "Content-Type":  "application/json",
-        },
+        headers=headers,
         data=json.dumps(payload),
         timeout=30,
     )

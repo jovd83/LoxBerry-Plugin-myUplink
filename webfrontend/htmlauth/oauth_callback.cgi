@@ -33,16 +33,23 @@ if ($error) {
 } elsif (!$code) {
     print "<p style='color:#b00'><b>No authorization code received.</b></p>\n";
 } else {
-    my $ua   = LWP::UserAgent->new(timeout => 30);
+    # api.myuplink.com is behind Cloudflare. Cloudflare blocks the default
+    # LWP::UserAgent string (returns 403 / error 1010). A realistic
+    # User-Agent and an explicit Content-Type bypass the bot filter.
+    my $ua = LWP::UserAgent->new(timeout => 30);
+    $ua->agent("Mozilla/5.0 (compatible; LoxBerry-myUplink/1.0; +https://loxberry.de)");
+    $ua->default_header("Accept" => "application/json");
+
+    my $body =   "grant_type=authorization_code"
+               . "&code="          . $cgi->escape($code)
+               . "&redirect_uri="  . $cgi->escape($cfg->{Main}{redirecturi}  // '')
+               . "&client_id="     . $cgi->escape($cfg->{Main}{clientid}     // '')
+               . "&client_secret=" . $cgi->escape($cfg->{Main}{clientsecret} // '');
+
     my $resp = $ua->post(
         "https://api.myuplink.com/oauth/token",
-        {
-            grant_type    => "authorization_code",
-            code          => $code,
-            redirect_uri  => $cfg->{Main}{redirecturi}  // '',
-            client_id     => $cfg->{Main}{clientid}     // '',
-            client_secret => $cfg->{Main}{clientsecret} // '',
-        },
+        "Content-Type" => "application/x-www-form-urlencoded",
+        Content        => $body,
     );
 
     if ($resp->is_success) {
