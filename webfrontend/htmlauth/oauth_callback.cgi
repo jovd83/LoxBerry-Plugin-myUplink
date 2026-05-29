@@ -33,23 +33,29 @@ if ($error) {
 } elsif (!$code) {
     print "<p style='color:#b00'><b>No authorization code received.</b></p>\n";
 } else {
-    # api.myuplink.com is behind Cloudflare. Cloudflare blocks the default
-    # LWP::UserAgent string (returns 403 / error 1010). A realistic
-    # User-Agent and an explicit Content-Type bypass the bot filter.
+    # myUplink requires client credentials as HTTP Basic Auth (client_secret_basic),
+    # NOT in the POST body (client_secret_post). Sending them in the body returns
+    # 400 invalid_client. api.myuplink.com also sits behind Cloudflare which blocks
+    # the default LWP User-Agent (403 / error 1010), so we set a realistic one.
+    use MIME::Base64 qw(encode_base64);
+
+    my $client_id     = $cfg->{Main}{clientid}     // '';
+    my $client_secret = $cfg->{Main}{clientsecret} // '';
+    my $basic         = encode_base64("$client_id:$client_secret", '');
+
     my $ua = LWP::UserAgent->new(timeout => 30);
     $ua->agent("Mozilla/5.0 (compatible; LoxBerry-myUplink/1.0; +https://loxberry.de)");
-    $ua->default_header("Accept" => "application/json");
 
-    my $body =   "grant_type=authorization_code"
-               . "&code="          . $cgi->escape($code)
-               . "&redirect_uri="  . $cgi->escape($cfg->{Main}{redirecturi}  // '')
-               . "&client_id="     . $cgi->escape($cfg->{Main}{clientid}     // '')
-               . "&client_secret=" . $cgi->escape($cfg->{Main}{clientsecret} // '');
+    my $body = "grant_type=authorization_code"
+             . "&code="         . $cgi->escape($code)
+             . "&redirect_uri=" . $cgi->escape($cfg->{Main}{redirecturi} // '');
 
     my $resp = $ua->post(
         "https://api.myuplink.com/oauth/token",
-        "Content-Type" => "application/x-www-form-urlencoded",
-        Content        => $body,
+        "Authorization" => "Basic $basic",
+        "Content-Type"  => "application/x-www-form-urlencoded",
+        "Accept"        => "application/json",
+        Content         => $body,
     );
 
     if ($resp->is_success) {

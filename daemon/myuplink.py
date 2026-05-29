@@ -149,24 +149,25 @@ def ensure_access_token(cfg, tokens):
         log("<ERROR>", "No refresh token – authorize the plugin in the web UI first")
         return None
 
-    # api.myuplink.com is behind Cloudflare which blocks default Python/requests
-    # User-Agents (returns 403 / error 1010). Set a realistic UA to bypass it.
-    CF_HEADERS = {
-        "User-Agent": "Mozilla/5.0 (compatible; LoxBerry-myUplink/1.0; +https://loxberry.de)",
-        "Accept":     "application/json",
-    }
+    # myUplink requires client credentials as HTTP Basic Auth (client_secret_basic).
+    # Sending them in the POST body returns 400 invalid_client.
+    # api.myuplink.com is also behind Cloudflare — realistic UA avoids error 1010.
+    import base64 as _b64
 
     main = cfg.get("Main", {})
+    client_id     = main.get("clientid",     "")
+    client_secret = main.get("clientsecret", "")
+    basic = _b64.b64encode(("%s:%s" % (client_id, client_secret)).encode()).decode()
+
     try:
         resp = requests.post(
             TOKEN_URL,
-            data={
-                "grant_type":    "refresh_token",
-                "refresh_token": refresh,
-                "client_id":     main.get("clientid", ""),
-                "client_secret": main.get("clientsecret", ""),
+            data={"grant_type": "refresh_token", "refresh_token": refresh},
+            headers={
+                "Authorization": "Basic " + basic,
+                "User-Agent":    "Mozilla/5.0 (compatible; LoxBerry-myUplink/1.0; +https://loxberry.de)",
+                "Accept":        "application/json",
             },
-            headers=CF_HEADERS,
             timeout=30,
         )
     except requests.RequestException as exc:
