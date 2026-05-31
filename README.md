@@ -55,42 +55,79 @@ myUplink is the cloud connectivity platform developed by **NIBE Industrier AB**.
 2. In LoxBerry: **Plugin install** → upload the ZIP.
 3. Open the plugin page from the LoxBerry main menu.
 
-## Screenshots
-
-### 1 · Plugin settings page (before authorization)
-![Settings tab — initial](screenshots/01-settings-tab.png)
-
-### 2 · Entering your developer credentials
-![Settings credentials](screenshots/02-settings-credentials.png)
-
-### 3 · Creating an application on the myUplink developer portal
-![myUplink developer portal](screenshots/03-developer-portal.png)
-
-### 4 · OAuth consent screen
-![OAuth consent](screenshots/04-oauth-consent.png)
-
-### 5 · Successful OAuth callback
-![OAuth connected](screenshots/05-oauth-connected.png)
-
-### 6 · Plugin settings after authorization
-![Settings — authorized](screenshots/06-settings-authorized.png)
-
-### 7 · Parameter filter — choose which data points to publish
-![Parameter filter](screenshots/07-parameter-filter.png)
-
-### 8 · Live data flowing through the LoxBerry MQTT Gateway
-![MQTT Gateway live transmissions](screenshots/08-mqtt-gateway.png)
-
 ## Configuration
 
-1. At <https://dev.myuplink.com> create an application and copy its **Client ID**
-   and **Client Secret**.
-2. Register the **Callback URL** shown in the plugin as the application's redirect URI,
-   e.g. `http://<loxberry-ip>/admin/plugins/myuplink/oauth_callback.cgi`.
-3. Paste Client ID + Secret, set the poll interval and topic prefix, and **Save**.
-4. Click **Connect to myUplink**, log in with your myUplink credentials, and approve
-   access. You are redirected back and the page shows **Authorized**.
-5. (Optional) Tick **Allow writes from Loxone** to enable control from the Miniserver.
+### Step 1 — Create a developer application
+
+Go to <https://dev.myuplink.com>, sign in with your myUplink account, and create a new application.
+Copy the **Client ID** and **Client Secret** — you will paste these into the plugin.
+
+![myUplink developer portal](screenshots/03-developer-portal.png)
+
+> **Callback URL:** before saving the application, copy the Callback URL from the plugin
+> settings page (it looks like `http://<loxberry-ip>/admin/plugins/myuplink/oauth_callback.cgi`)
+> and paste it verbatim into the application's **Redirect URI** field on the developer portal.
+> The URL must match exactly — a mismatch causes the OAuth flow to fail with a redirect error.
+
+### Step 2 — Enter credentials in the plugin
+
+Open the plugin page from the LoxBerry main menu, go to the **Settings** tab, and fill in:
+
+| Field | What to enter |
+|---|---|
+| **Client ID** | From the developer portal |
+| **Client Secret** | From the developer portal |
+| **Poll interval (s)** | How often to fetch data from myUplink (minimum 60 s recommended) |
+| **MQTT topic prefix** | Base topic for all published values (default: `myuplink`) |
+| **Allow writes from Loxone** | Enable only if you want Loxone to send setpoints back to the heat pump |
+
+Click **Save settings**.
+
+![Plugin settings — credentials entered](screenshots/02-settings-credentials.png)
+
+### Step 3 — Authorize with myUplink
+
+Click **Connect to myUplink**. Your browser opens the myUplink OAuth consent screen:
+
+![OAuth consent screen](screenshots/04-oauth-consent.png)
+
+Log in with your myUplink account credentials and click **Allow**. myUplink redirects you
+back to LoxBerry and the plugin displays a success confirmation:
+
+![OAuth callback success](screenshots/05-oauth-connected.png)
+
+The plugin has stored a **refresh token** — you will not need to authorize again unless
+you explicitly revoke access in the myUplink developer portal.
+
+### Step 4 — Verify authorization
+
+Return to the plugin **Settings** tab. The Connection section should now show:
+
+![Settings — authorized](screenshots/06-settings-authorized.png)
+
+> **✓ Authorized. The bridge has a valid refresh token.**
+>
+> The daemon will automatically refresh the access token every hour using the stored
+> refresh token. No action is needed on your part.
+
+### Step 5 (optional) — Filter parameters
+
+The **Parameter filter** tab lists every data point discovered on your last poll, grouped
+by device. Uncheck parameters you do not need — they will be excluded from MQTT publishing,
+keeping your topic tree clean.
+
+![Parameter filter](screenshots/07-parameter-filter.png)
+
+### Step 6 — Verify data in Loxone
+
+In the LoxBerry **MQTT Gateway** plugin, add a subscription for `myuplink/#` and point it
+at your Miniserver. Within one poll cycle you should see live values arriving:
+
+![MQTT Gateway — live transmissions](screenshots/08-mqtt-gateway.png)
+
+Each data point is published as a retained message on
+`<prefix>/<deviceId>/<parameterId>` (e.g. `myuplink/abc123/40067` for outdoor temperature).
+Inspect the `points_json` topic to discover the full parameter list for your device.
 
 ## MQTT topics
 
