@@ -16,18 +16,33 @@ if ($@) {
     die "JSON Perl module not available: $@";
 }
 
-my $cgi   = CGI->new;
-my $code  = $cgi->param('code');
-my $error = $cgi->param('error');
+my $cgi         = CGI->new;
+my $code        = $cgi->param('code');
+my $error       = $cgi->param('error');
+my $state_param = $cgi->param('state') // '';
 
 my $cfgfile = "$lbpconfigdir/myuplink.json";
 my $jsonobj = LoxBerry::JSON->new();
 my $cfg     = $jsonobj->open(filename => $cfgfile);
 
+# Validate state nonce (CSRF protection). Read and immediately delete the
+# one-use nonce written by index.cgi when the authorize URL was rendered.
+my $state_file = "$lbpconfigdir/oauth_state.tmp";
+my $expected   = '';
+if (open(my $sf, '<', $state_file)) {
+    local $/; chomp($expected = <$sf> // ''); close($sf);
+}
+unlink $state_file;
+
+my $state_ok = ($state_param ne '' && $expected ne '' && $state_param eq $expected);
+
 LoxBerry::Web::lbheader("myUplink Bridge – Authorization", "https://wiki.loxberry.de/", "");
 print "<div class='content'>\n";
 
-if ($error) {
+if (!$state_ok) {
+    print "<p style='color:#b00'><b>Authorization failed: invalid state parameter.</b> "
+        . "This may indicate a CSRF attempt. Please go back and try again.</p>\n";
+} elsif ($error) {
     print "<p style='color:#b00'><b>Authorization failed:</b> "
         . $cgi->escapeHTML($error) . "</p>\n";
 } elsif (!$code) {
@@ -66,11 +81,13 @@ if ($error) {
                 refresh_token => $data->{refresh_token},
                 expires_at    => time() + ($data->{expires_in} // 3600),
             };
-            my $tf = "$lbpconfigdir/tokens.json";
-            if (open(my $fh, '>', $tf)) {
+            my $tf  = "$lbpconfigdir/tokens.json";
+            my $tmp = "$tf.tmp";
+            if (open(my $fh, '>', $tmp)) {
                 print $fh JSON::encode_json($tokens);
                 close($fh);
-                chmod 0600, $tf;
+                chmod 0600, $tmp;
+                rename($tmp, $tf);
                 print "<p style='color:green'><b>&#10003; Connected to myUplink.</b> "
                     . "Tokens stored.</p>\n";
             } else {

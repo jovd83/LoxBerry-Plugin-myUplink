@@ -25,10 +25,13 @@ chmod 755 "$LBPBIN/myuplink.py" 2>/dev/null || true
 chmod 755 "$LBPHTMLAUTH/index.cgi" "$LBPHTMLAUTH/oauth_callback.cgi" 2>/dev/null || true
 chmod 755 "$LBHOMEDIR/system/daemons/plugins/myuplink" 2>/dev/null || true
 
+# Ensure log and data dirs exist before chown so the daemon can write them.
+mkdir -p "$LBPLOG"  2>/dev/null || true
+mkdir -p "$LBPDATA" 2>/dev/null || true
+
 # All plugin files must be owned by the loxberry user so the daemon can
 # read its config and write its log.
 chown -R loxberry:loxberry "$LBPCONFIG" "$LBPBIN" "$LBPLOG" "$LBPDATA" 2>/dev/null || true
-mkdir -p "$LBPLOG" 2>/dev/null || true
 
 # Register myUplink with the LoxBerry MQTT Gateway and subscribe to the
 # plugin's topic prefix so messages appear in the incoming overview and are

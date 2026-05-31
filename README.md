@@ -1,7 +1,7 @@
 # LoxBerry Plugin – myUplink Bridge
 
 [![Validate Plugin](https://github.com/jovd83/LoxBerry-Plugin-myUplink/actions/workflows/validate.yml/badge.svg)](https://github.com/jovd83/LoxBerry-Plugin-myUplink/actions/workflows/validate.yml)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.1-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 Couple a **myUplink-connected heat pump** (NIBE, CTC, and other myUplink brands)
@@ -12,6 +12,22 @@ Loxone changes a value.
 
 > The MQTT Gateway forwards topics to Loxone, so no additional Loxone-side software
 > is required beyond Virtual Inputs / Virtual Outputs.
+
+## Compatible devices
+
+myUplink is the cloud connectivity platform developed by **NIBE Industrier AB**. Every brand in the NIBE group that ships with a myUplink-connected control board can be used with this plugin.
+
+| Brand | Representative models |
+|---|---|
+| **NIBE** | F1145, F1155, F1245, F1255, F1345 (ground source); S1155, S1255, S1255 PC, S1355 (split); F730, F750 (air/water); VVM 225, VVM 310, VVM 320, VVM 500 (system managers); SMO 20, SMO 40 (outdoor system managers); AMS 10 (air/water) |
+| **CTC** | CTC EcoLogik Air, CTC EcoZenith i250/i550 Pro, CTC EcoAir |
+| **Novelan** | LAV, LW, SWC, SWP series |
+| **Alpha Innotec** | LW, LWD, SWC, SWP, SWCV series |
+| **Perfica** | PF series heat pumps |
+
+> The parameter IDs published by each unit depend on the hardware and firmware version.
+> Run the plugin once and inspect the `points_json` MQTT topic to discover the full list for your device.
+> The [Parameter reference](#parameter-reference-msw2-series) section below lists IDs captured from an **MSW2** unit as an example.
 
 ## Features
 
@@ -38,6 +54,32 @@ Loxone changes a value.
    [Releases](https://github.com/jovd83/LoxBerry-Plugin-myUplink/releases) page.
 2. In LoxBerry: **Plugin install** → upload the ZIP.
 3. Open the plugin page from the LoxBerry main menu.
+
+## Screenshots
+
+### 1 · Plugin settings page (before authorization)
+![Settings tab — initial](screenshots/01-settings-tab.png)
+
+### 2 · Entering your developer credentials
+![Settings credentials](screenshots/02-settings-credentials.png)
+
+### 3 · Creating an application on the myUplink developer portal
+![myUplink developer portal](screenshots/03-developer-portal.png)
+
+### 4 · OAuth consent screen
+![OAuth consent](screenshots/04-oauth-consent.png)
+
+### 5 · Successful OAuth callback
+![OAuth connected](screenshots/05-oauth-connected.png)
+
+### 6 · Plugin settings after authorization
+![Settings — authorized](screenshots/06-settings-authorized.png)
+
+### 7 · Parameter filter — choose which data points to publish
+![Parameter filter](screenshots/07-parameter-filter.png)
+
+### 8 · Live data flowing through the LoxBerry MQTT Gateway
+![MQTT Gateway live transmissions](screenshots/08-mqtt-gateway.png)
 
 ## Configuration
 

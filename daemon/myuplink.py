@@ -21,6 +21,7 @@ API surface (myUplink API v2):
 
 import json
 import os
+import pwd
 import re
 import signal
 import sys
@@ -41,17 +42,21 @@ TOKEN_URL = API_BASE + "/oauth/token"
 # LoxBerry path environment variables — injected by the daemon wrapper script.
 # Variable names match what the wrapper exports (LBPCONFIGDIR, LBPLOGDIR, …).
 # ---------------------------------------------------------------------------
-LBHOMEDIR   = os.environ.get("LBHOMEDIR",   "/opt/loxberry")
+LBHOMEDIR    = os.environ.get("LBHOMEDIR",   "/opt/loxberry")
 LBPCONFIGDIR = os.environ.get("LBPCONFIGDIR",
                os.path.join(LBHOMEDIR, "config/plugins/myuplink"))
-LBPLOGDIR   = os.environ.get("LBPLOGDIR",
+LBPLOGDIR    = os.environ.get("LBPLOGDIR",
                os.path.join(LBHOMEDIR, "log/plugins/myuplink"))
+LBPDATADIR   = os.environ.get("LBPDATADIR",
+               os.path.join(LBHOMEDIR, "data/plugins/myuplink"))
 
 CONFIG_FILE = os.path.join(LBPCONFIGDIR, "myuplink.json")
 TOKENS_FILE = os.path.join(LBPCONFIGDIR, "tokens.json")
 LOG_FILE    = os.path.join(LBPLOGDIR,    "myuplink.log")
+CACHE_FILE  = os.path.join(LBPDATADIR,   "points_cache.json")
 
 _running = True
+_device_errors = {}  # device_id -> consecutive error count for log dampening
 
 
 # ---------------------------------------------------------------------------
@@ -88,6 +93,18 @@ def save_tokens(tokens):
     try:
         os.chmod(TOKENS_FILE, 0o600)
     except OSError:
+        pass
+    # When the daemon runs as root (e.g. Docker sandbox via docker exec), the file
+    # becomes root:root 600 and the CGI (Apache/loxberry user) can no longer read it,
+    # causing "Not authorized" after the first token refresh (~1 hour). Chown to
+    # loxberry if that user exists; silently skip if already the right owner or if
+    # chown is not permitted (production wrapper runs as loxberry — no issue there).
+    try:
+        loxberry_uid = pwd.getpwnam("loxberry").pw_uid
+        loxberry_gid = pwd.getpwnam("loxberry").pw_gid
+        if os.stat(TOKENS_FILE).st_uid != loxberry_uid:
+            os.chown(TOKENS_FILE, loxberry_uid, loxberry_gid)
+    except (KeyError, OSError):
         pass
 
 
@@ -224,12 +241,36 @@ def safe(token_str):
     return TOPIC_SAFE.sub("_", str(token_str))
 
 
-def publish_points(client, prefix, device_id, points):
+def update_points_cache(devices_data):
+    """Write discovered parameters to data dir so the UI can render checkboxes."""
+    try:
+        os.makedirs(LBPDATADIR, exist_ok=True)
+        payload = {
+            "devices":  devices_data,
+            "updated":  time.strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        tmp = CACHE_FILE + ".tmp"
+        with open(tmp, "w") as fh:
+            json.dump(payload, fh, indent=2)
+        os.replace(tmp, CACHE_FILE)
+        os.chmod(CACHE_FILE, 0o644)
+    except OSError as exc:
+        log("<WARNING>", "Could not write points cache: %s" % exc)
+
+
+def publish_points(client, prefix, device_id, points, excluded):
+    """Publish device points to MQTT, skipping any in the excluded set.
+
+    excluded: set of "deviceId/parameterId" strings; empty = publish all.
+    """
     base     = "%s/%s" % (prefix, safe(device_id))
     snapshot = {}
     for p in points:
         pid = p.get("parameterId")
         if pid is None:
+            continue
+        key = "%s/%s" % (device_id, str(pid))
+        if key in excluded:
             continue
         value = p.get("value")
         if value is None:
@@ -293,16 +334,22 @@ def poll_once(client, cfg, tokens):
     token = ensure_access_token(cfg, tokens)
     if not token:
         return
-    prefix = cfg.get("Main", {}).get("topicprefix", "myuplink")
+    main   = cfg.get("Main", {})
+    prefix = main.get("topicprefix", "myuplink")
+    excluded = set(main.get("excludedparams") or [])
+
     try:
         systems = api_get(token, "/v2/systems/me")
     except requests.RequestException as exc:
         log("<ERROR>", "Failed to fetch systems: %s" % exc)
         return
 
+    cache_devices = []
     for system in systems.get("systems", []):
+        system_name = system.get("name", "")
         for device in system.get("devices", []):
-            device_id = device.get("id")
+            device_id   = device.get("id")
+            device_name = device.get("product", {}).get("name", "") or device_id
             if not device_id:
                 continue
             base = "%s/%s" % (prefix, safe(device_id))
@@ -311,9 +358,31 @@ def poll_once(client, cfg, tokens):
             try:
                 points = api_get(token, "/v2/devices/%s/points" % device_id)
             except requests.RequestException as exc:
-                log("<ERROR>", "Failed to fetch points for %s: %s" % (device_id, exc))
+                _device_errors[device_id] = _device_errors.get(device_id, 0) + 1
+                n = _device_errors[device_id]
+                if n == 1 or n % 10 == 0:
+                    log("<ERROR>", "Failed to fetch points for %s: %s (failure #%d)" % (device_id, exc, n))
                 continue
-            publish_points(client, prefix, device_id, points)
+            _device_errors.pop(device_id, None)
+
+            cache_devices.append({
+                "id":     device_id,
+                "name":   device_name,
+                "system": system_name,
+                "params": [
+                    {
+                        "id":       str(p["parameterId"]),
+                        "name":     p.get("parameterName", ""),
+                        "unit":     p.get("parameterUnit", ""),
+                        "writable": bool(p.get("writable")),
+                    }
+                    for p in points
+                    if p.get("parameterId") is not None
+                ],
+            })
+            publish_points(client, prefix, device_id, points, excluded)
+
+    update_points_cache(cache_devices)
     log("<INFO>", "Poll cycle complete")
 
 
