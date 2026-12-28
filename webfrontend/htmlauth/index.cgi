@@ -193,13 +193,15 @@ and register the <strong>Callback URL</strong> shown below in the developer port
       <td><input name="topicprefix" size="20"
            value="@{[ $cgi->escapeHTML($cfg->{Main}{topicprefix} // 'myuplink') ]}"></td></tr>
   <tr><td><b>Allow writes from Loxone</b></td>
-      <td><input type="checkbox" name="writeenabled" $checked_write></td></tr>
+      <td><input type="checkbox" name="writeenabled" id="writeenabled" $checked_write>
+          <label for="writeenabled">Enable</label></td></tr>
 </table>
 
 <h2>MQTT broker</h2>
 <table>
   <tr><td><b>Use LoxBerry MQTT Gateway credentials</b></td>
-      <td><input type="checkbox" name="usegatewaycreds" $checked_gw></td></tr>
+      <td><input type="checkbox" name="usegatewaycreds" id="usegatewaycreds" $checked_gw>
+          <label for="usegatewaycreds">Enable</label></td></tr>
   <tr><td><b>Broker host (override)</b></td>
       <td><input name="brokerhost" size="30"
            value="@{[ $cgi->escapeHTML($cfg->{Mqtt}{brokerhost} // '') ]}"></td></tr>
